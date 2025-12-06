@@ -10,7 +10,7 @@ import { useAuth } from '../../context/AuthContext';
  */
 export default function Login() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, googleLogin } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,6 +18,7 @@ export default function Login() {
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState({ type: '', message: '' });
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const validate = () => {
     const e = {};
@@ -30,6 +31,24 @@ export default function Login() {
     if (!password || password.length < 6) e.password = 'Password must be at least 6 characters.';
     setErrors(e);
     return Object.keys(e).length === 0;
+  };
+
+  const handleGoogle = async () => {
+    setStatus({});
+    setGoogleLoading(true);
+    try {
+      const result = await googleLogin();
+      if (result.success) {
+        setStatus({ type: 'success', message: 'Logged in with Google — redirecting...' });
+        setTimeout(() => navigate('/rural-dashboard'), 600);
+      } else {
+        throw new Error(result.error || 'Google login failed');
+      }
+    } catch (err) {
+      setStatus({ type: 'error', message: err.message || 'Google login failed' });
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   const handleSubmit = async (ev) => {
@@ -104,6 +123,24 @@ export default function Login() {
             </div>
 
             <div className="text-center text-xs text-gray-400 my-2">or</div>
+
+            <div>
+              <button
+                type="button"
+                onClick={handleGoogle}
+                disabled={googleLoading}
+                className="w-full py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0b1c21] text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-[#0f252c] transition flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {googleLoading ? (
+                  <span className="text-sm">Connecting…</span>
+                ) : (
+                  <>
+                    <svg className="w-5 h-5" viewBox="0 0 533.5 544.3" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M533.5 278.4c0-17.4-1.5-34.1-4.3-50.4H272v95.4h147.5c-6.4 34.7-25.8 64.1-55 83.9v69h88.7c51.8-47.7 80.3-118 80.3-198.9z" fill="#4285F4"/><path d="M272 544.3c72.5 0 133.5-23.9 178-64.9l-88.7-69c-24.6 16.5-56.1 26.3-89.3 26.3-68.7 0-126.8-46.3-147.6-108.5H33.9v70.9C78 497.9 169.5 544.3 272 544.3z" fill="#34A853"/><path d="M124.4 328.2c-7.1-21.4-7.1-44.5 0-65.9v-70.9H33.9c-30.2 60.3-30.2 132.5 0 192.8l90.5-56z" fill="#FBBC05"/><path d="M272 214.7c37.5-.6 73.4 13.2 100.8 38.6l75.3-75.3C408.7 121.7 342.5 94.5 272 95.3 169.5 95.3 78 141.7 33.9 218.5l90.5 56c20.8-62.2 78.9-108.5 147.6-108.5z" fill="#EA4335"/></svg>
+                    <span className="font-semibold">Sign in with Google</span>
+                  </>
+                )}
+              </button>
+            </div>
 
             <div>
               <button type="button" onClick={() => navigate('/register')} className="w-full py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-[#072127] transition">Create account</button>

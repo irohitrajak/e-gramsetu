@@ -5,7 +5,9 @@ import {
   onAuthStateChanged,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
-  updateProfile
+  updateProfile,
+  GoogleAuthProvider,
+  signInWithPopup
 } from 'firebase/auth';
 import { auth, db } from '../config/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -25,6 +27,32 @@ export const AuthProvider = ({ children }) => {
   const [userRole, setUserRole] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const formatAuthError = (code, message) => {
+    const map = {
+      'auth/operation-not-allowed': 'Google sign-in is disabled. Enable it in Firebase Console > Authentication > Sign-in method.',
+      'auth/popup-blocked': 'Popup was blocked by the browser. Please allow popups and try again.',
+      'auth/popup-closed-by-user': 'Popup was closed before completing sign-in.',
+      'auth/network-request-failed': 'Network error. Check your connection and try again.',
+    };
+    return map[code] || message || 'Authentication failed';
+  };
+
+  const ensureUserDoc = async (user, role = 'user') => {
+    const userDocRef = doc(db, 'users', user.uid);
+    const existing = await getDoc(userDocRef);
+    if (!existing.exists()) {
+      await setDoc(userDocRef, {
+        email: user.email,
+        displayName: user.displayName || 'User',
+        role,
+        createdAt: new Date().toISOString(),
+        lastLogin: new Date().toISOString()
+      });
+    } else {
+      await setDoc(userDocRef, { lastLogin: new Date().toISOString() }, { merge: true });
+    }
+  };
 
   // Register new user
   const register = async (email, password, displayName, role = 'user') => {
@@ -58,13 +86,27 @@ export const AuthProvider = ({ children }) => {
       const user = userCredential.user;
 
       // Update last login
-      const userDocRef = doc(db, 'users', user.uid);
-      await setDoc(userDocRef, { lastLogin: new Date().toISOString() }, { merge: true });
+      await ensureUserDoc(user);
 
       return { success: true, user };
     } catch (error) {
       setError(error.message);
       return { success: false, error: error.message };
+    }
+  };
+
+  // Google login
+  const googleLogin = async () => {
+    try {
+      const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+      await ensureUserDoc(user);
+      return { success: true, user };
+    } catch (error) {
+      const friendly = formatAuthError(error.code, error.message);
+      setError(friendly);
+      return { success: false, error: friendly };
     }
   };
 
@@ -156,6 +198,7 @@ export const AuthProvider = ({ children }) => {
     error,
     register,
     login,
+    googleLogin,
     adminLogin,
     logout,
     resetPassword,
